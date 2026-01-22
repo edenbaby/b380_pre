@@ -9,9 +9,9 @@ make
 ## Main Programs	| Usage Statements
 - make-2d.c			| ./make-2d <numRows> <numCols> <outFile>
 - print-2d.c		| ./print-2d <outFile>
-- stencil-2d.c		| ./stencil-2d <numIterations> <inFile> <outFile> <allIterationsFile - optional>
-- pth-stencil-2d.c	| ./pth-stencil-2d <numIterations> <inFile> <outFile> <debug (0|1)> <numThreads> <allIterationsFile - optional>
-- mpi-stencil-2d	| mpirun -np <numOfProcessors> ./mpi-stencil-2d <numIterations> <inFile> <outFile> <debug (0|1)> <allIterationsFile - optional>
+- stencil-2d.c		| ./stencil-2d <numIterations> <stencil type> <inFile> <outFile> <allIterationsFile - optional>
+- pth-stencil-2d.c	| ./pth-stencil-2d <numIterations> <stencil type> <inFile> <outFile> <debug (0|1)> <numThreads> <allIterationsFile - optional>
+- mpi-stencil-2d	| mpirun -np <numOfProcessors> ./mpi-stencil-2d <numIterations> <stencil type> <inFile> <outFile> <debug (0|1)> <allIterationsFile - optional>
 - graphs.py			| python3 graphs.py
 ##
 
