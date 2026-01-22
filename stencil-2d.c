@@ -17,23 +17,24 @@ int main (int argc, char *argv[]){
 
 	// Variables
 	double start, finish, elapsed, startIO, finishIO, elapsedIO, **A, **B, **temp;
-	int rows, cols, iterations, dimensions[2], numElements, retVal;
+	int rows, cols, iterations, dimensions[2], numElements, retVal, stencil_type;
 
 	GET_TIME(start);
 
 	// Usage
-	if(argc > 5 || argc < 4){
-		printf("usage: %s <num_iterations> <intput_file> <output_file> <all_iterations_file.raw (optional)>\n", argv[0]);
+	if(argc > 6 || argc < 5){
+		printf("usage: %s <num_iterations> <stencil_type> <intput_file> <output_file> <all_iterations_file.raw (optional)>\n", argv[0]);
 		return 1;
 	}
 
 	// Get info from input arguments
 	iterations = atoi(argv[1]);
-	char *inFileName = argv[2];
-	char *outFileName = argv[3];
+	stencil_type = atoi(argv[2]);
+	char *inFileName = argv[3];
+	char *outFileName = argv[4];
 	char *allOutFileName;
-	if(argc == 5){ 
-		allOutFileName = argv[4];
+	if(argc == 6){ 
+		allOutFileName = argv[5];
 		if(!strcmp(outFileName,allOutFileName)){
 			printf("error: outfile and all-stacked-file are the same\n");
 			return 5;
@@ -102,13 +103,13 @@ int main (int argc, char *argv[]){
 	GET_TIME(start_calc);
 	for (int i = 0; i < iterations; i++)
 	{
-		// Calculate new values and put in B
-		for (int j = 1; j < rows - 1; j++){
-			for (int k = 1; k < cols - 1; k++){
-				B[j][k] = (	A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
-							A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
-							A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
-			}
+		if (stencil_type == 9) {
+			stencil_9_point(rows, cols, A, B);
+		} else if (stencil_type == 5) {
+			stencil_5_point(rows, cols, A, B);
+		} else {
+			printf("Invalid stencil type. Please choose 5 or 9.\n");
+			return 1;
 		}
 		// Output B
 		if(argc == 5){ elapsedIO += writeFile(&rows, &cols, B, allOutput); }

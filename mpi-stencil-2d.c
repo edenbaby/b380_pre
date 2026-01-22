@@ -30,7 +30,7 @@ typedef double dtype;
 
 // MPI Stencil-2D
 void stencil(int id, double **A, double **B, int cols, int rows, int p, int iterations, 
-			 int argc, char *allOutFileName, int debugLevel, double *elapsed_calc){
+			 int argc, char *allOutFileName, int debugLevel, double *elapsed_calc, int stencil_type){
 	int my_first_row = BLOCK_LOW(id, p, rows);
 	int my_last_row = BLOCK_HIGH(id, p, rows);
 	int local_rows = BLOCK_SIZE(id, p, rows);
@@ -79,16 +79,24 @@ void stencil(int id, double **A, double **B, int cols, int rows, int p, int iter
 			for (int j = 1; j < local_rows; j++){
 				if (j == local_rows - 1){
 					for (int k = 1; k < cols - 1; k++){
-						B[j][k] = (	A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
-									A[j][k+1]	+ high[k+1]		+ high[k] +
-									high[k-1] 	+ A[j][k-1]		+ A[j][k])/9.0;
+						if (stencil_type == 9) {
+							B[j][k] = (	A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
+										A[j][k+1]	+ high[k+1]		+ high[k] +
+										high[k-1] 	+ A[j][k-1]		+ A[j][k])/9.0;
+						} else {
+							B[j][k] = (A[j-1][k] + high[k] + A[j][k-1] + A[j][k+1] + A[j][k]) / 5.0;
+						}
 					}
 				}
 				else{
 					for (int k = 1; k < cols - 1; k++){
-						B[j][k] = (	A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
-									A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
-									A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
+						if (stencil_type == 9) {
+							B[j][k] = (	A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
+										A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
+										A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
+						} else {
+							B[j][k] = (A[j-1][k] + A[j+1][k] + A[j][k-1] + A[j][k+1] + A[j][k]) / 5.0;
+						}
 					}
 				}
 			}
@@ -97,23 +105,35 @@ void stencil(int id, double **A, double **B, int cols, int rows, int p, int iter
 			for (int j = 0; j < local_rows; j++){
 				if(j == 0){
 					for (int k = 1; k < cols - 1; k++){
-						B[j][k] = (	low[k-1] 	+ low[k]		+ low[k+1] +
-									A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
-									A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
+						if (stencil_type == 9) {
+							B[j][k] = (	low[k-1] 	+ low[k]		+ low[k+1] +
+										A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
+										A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
+						} else {
+							B[j][k] = (low[k] + A[j+1][k] + A[j][k-1] + A[j][k+1] + A[j][k]) / 5.0;
+						}
 					}
 				}
 				else if(j == local_rows - 1){
 					for (int k = 1; k < cols - 1; k++){
-						B[j][k] = (	A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
-									A[j][k+1]	+ high[k+1]		+ high[k] +
-									high[k-1] 	+ A[j][k-1]		+ A[j][k])/9.0;
+						if (stencil_type == 9) {
+							B[j][k] = (	A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
+										A[j][k+1]	+ high[k+1]		+ high[k] +
+										high[k-1] 	+ A[j][k-1]		+ A[j][k])/9.0;
+						} else {
+							B[j][k] = (A[j-1][k] + high[k] + A[j][k-1] + A[j][k+1] + A[j][k]) / 5.0;
+						}
 					}
 				}
 				else{
 					for (int k = 1; k < cols - 1; k++){
-						B[j][k] = (	A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
-									A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
-									A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
+						if (stencil_type == 9) {
+							B[j][k] = (	A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
+										A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
+										A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
+						} else {
+							B[j][k] = (A[j-1][k] + A[j+1][k] + A[j][k-1] + A[j][k+1] + A[j][k]) / 5.0;
+						}
 					}
 				}
 			}
@@ -122,16 +142,24 @@ void stencil(int id, double **A, double **B, int cols, int rows, int p, int iter
 			for (int j = 0; j < local_rows - 1; j++){
 				if(j == 0){
 					for (int k = 1; k < cols - 1; k++){
-						B[j][k] = (	low[k-1] 	+ low[k]		+ low[k+1] +
-									A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
-									A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
+						if (stencil_type == 9) {
+							B[j][k] = (	low[k-1] 	+ low[k]		+ low[k+1] +
+										A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
+										A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
+						} else {
+							B[j][k] = (low[k] + A[j+1][k] + A[j][k-1] + A[j][k+1] + A[j][k]) / 5.0;
+						}
 					}
 				}
 				else{
 					for (int k = 1; k < cols - 1; k++){
-						B[j][k] = (	A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
-									A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
-									A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
+						if (stencil_type == 9) {
+							B[j][k] = (	A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
+										A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
+										A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
+						} else {
+							B[j][k] = (A[j-1][k] + A[j+1][k] + A[j][k-1] + A[j][k+1] + A[j][k]) / 5.0;
+						}
 					}
 				}
 			}
@@ -139,9 +167,13 @@ void stencil(int id, double **A, double **B, int cols, int rows, int p, int iter
 		else {
 			for (int j = 1; j < my_last_row; j++){
 				for (int k = 1; k < cols - 1; k++){
-					B[j][k] = (	A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
-								A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
-								A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
+					if (stencil_type == 9) {
+						B[j][k] = (	A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
+									A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
+									A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
+					} else {
+						B[j][k] = (A[j-1][k] + A[j+1][k] + A[j][k-1] + A[j][k+1] + A[j][k]) / 5.0;
+					}
 				}
 			}
 		}
@@ -177,14 +209,14 @@ int main (int argc, char *argv[]){
 	
 	// Usage
 	if(id == 0){ // Print usage for the program if a different number of arguements
-		if(argc < 5 || argc > 6){
-			printf("usage: %s <num iter> <infile> <outfile> <debug level> <all-stacked-file-name.raw (optional)>\n", argv[0]);
+		if(argc < 6 || argc > 7){
+			printf("usage: %s <num iter> <stencil_type> <infile> <outfile> <debug level> <all-stacked-file-name.raw (optional)>\n", argv[0]);
 			MPI_Finalize();
 			return 0;
 		}
 	}
 	else{ // If incorrect arguements return and let rank 0 print usage
-		if(argc < 5 || argc > 6){
+		if(argc < 6 || argc > 7){
 			MPI_Finalize();
 			return 0;
 		}
@@ -192,12 +224,13 @@ int main (int argc, char *argv[]){
 
 	// Get info from input arguments
 	int iterations = atoi(argv[1]);
-	char *inFileName = argv[2];
-	char *outFileName = argv[3];
-	int debugLevel = atoi(argv[4]);
+	int stencil_type = atoi(argv[2]);
+	char *inFileName = argv[3];
+	char *outFileName = argv[4];
+	int debugLevel = atoi(argv[5]);
 	char *allOutFileName;
-	if(argc == 6){ 
-		allOutFileName = argv[5];
+	if(argc == 7){ 
+		allOutFileName = argv[6];
 		if(!strcmp(outFileName,allOutFileName)){
 			printf("error: outfile and all-stacked-file are the same\n");
 			MPI_Finalize();
@@ -237,7 +270,7 @@ int main (int argc, char *argv[]){
 	double calc_time = 0;
 	double calc_end, calc_start, max_calc;
 	GET_TIME(calc_start);
-	stencil(id, A, B, *cols, *rows, p, iterations, argc, allOutFileName, debugLevel, &calc_time);
+	stencil(id, A, B, *cols, *rows, p, iterations, argc, allOutFileName, debugLevel, &calc_time, stencil_type);
 	if(debugLevel == 1){ printf("%f seconds calc id:%d\n",calc_time, id); }
 	if(iterations%2==1){
 		double **temp = A;

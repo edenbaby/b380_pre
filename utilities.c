@@ -84,6 +84,25 @@ double writeOutputFile(int* rows, int* cols, double** array, FILE* output){
 	return elapsed;
 }
 
+void stencil_9_point(int rows, int cols, double** A, double** B) {
+	for (int i = 1; i < rows - 1; i++) {
+		for (int j = 1; j < cols - 1; j++) {
+			B[i][j] = (A[i - 1][j - 1] + A[i - 1][j] + A[i - 1][j + 1] +
+					   A[i][j - 1] + A[i][j] + A[i][j + 1] +
+					   A[i + 1][j - 1] + A[i + 1][j] + A[i + 1][j + 1]) / 9;
+		}
+	}
+}
+
+void stencil_5_point(int rows, int cols, double** A, double** B) {
+	for (int i = 1; i < rows - 1; i++) {
+		for (int j = 1; j < cols - 1; j++) {
+			B[i][j] = (A[i - 1][j] + A[i][j - 1] + A[i][j] + A[i][j + 1] + A[i + 1][j]) / 5;
+		}
+	}
+}
+
+
 // Writes an array to a file, returns time elapsed
 double writeFile(int* rows, int* cols, double** array, FILE* output){
 	double start, finish, elapsed;

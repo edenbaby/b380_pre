@@ -13,6 +13,59 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if !defined(PTHREAD_BARRIER_H)
+#define PTHREAD_BARRIER_H
+
+#include <pthread.h>
+#include <errno.h>
+
+typedef struct {
+    int count;
+    int trip_count;
+    pthread_mutex_t mutex;
+    pthread_cond_t cond;
+} pthread_barrier_t;
+
+int pthread_barrier_init(pthread_barrier_t *barrier, const void *attr, int count) {
+    if (count == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (pthread_mutex_init(&barrier->mutex, 0) < 0) {
+        return -1;
+    }
+    if (pthread_cond_init(&barrier->cond, 0) < 0) {
+        pthread_mutex_destroy(&barrier->mutex);
+        return -1;
+    }
+    barrier->trip_count = count;
+    barrier->count = 0;
+    return 0;
+}
+
+int pthread_barrier_destroy(pthread_barrier_t *barrier) {
+    pthread_cond_destroy(&barrier->cond);
+    pthread_mutex_destroy(&barrier->mutex);
+    return 0;
+}
+
+int pthread_barrier_wait(pthread_barrier_t *barrier) {
+    pthread_mutex_lock(&barrier->mutex);
+    ++(barrier->count);
+    if (barrier->count >= barrier->trip_count) {
+        barrier->count = 0;
+        pthread_cond_broadcast(&barrier->cond);
+        pthread_mutex_unlock(&barrier->mutex);
+        return 1;
+    } else {
+        pthread_cond_wait(&barrier->cond, &barrier->mutex);
+        pthread_mutex_unlock(&barrier->mutex);
+        return 0;
+    }
+}
+
+#endif // PTHREAD_BARRIER_H
+
 // Macros
 #define MIN(a,b)		   ((a)<(b)?(a):(b))
 #define BLOCK_LOW(id,p,n)  ((id)*(n)/(p))
@@ -38,6 +91,7 @@ struct ThreadData
 	FILE *allOutput;
 	int debug;
 	double *elapsedIO;
+	int stencil_type;
 };
 
 // Parallelized Stencil-2D 
@@ -62,10 +116,14 @@ void *Pth_mat(void *input){
 		if(debug >= 2){ printf("start %d\n", data->myRank); }
 		for (int j = 1 + my_first_row; j <= 1 + my_last_row; j++){
 			for (int k = 1; k < cols - 1; k++){
-				B[j][k] = (	A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
-								A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
-								A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
-			}
+					if (data->stencil_type == 9) { // 9-point
+						B[j][k] = ( A[j-1][k-1] + A[j-1][k]		+ A[j-1][k+1] +
+										A[j][k+1]	+ A[j+1][k+1]	+ A[j+1][k] +
+										A[j+1][k-1] + A[j][k-1]		+ A[j][k])/9.0;
+					} else { // 5-point
+						B[j][k] = (A[j-1][k] + A[j+1][k] + A[j][k-1] + A[j][k+1] + A[j][k]) / 5.0;
+					}
+				}
 		}
 		if(debug >= 2){ printf("math %d\n", data->myRank); }
 
@@ -76,7 +134,7 @@ void *Pth_mat(void *input){
 		//Have one thread write to the all file if necessary
 		if (status != 0)
 		{
-			if(data->argc == 7){ *data->elapsedIO += writeFile(&rows, &cols, B, data->allOutput); }
+			if(data->argc == 8){ *data->elapsedIO += writeFile(&rows, &cols, B, data->allOutput); }
 			if(debug >= 2){ printf("write %d\n\n", data->myRank); }
 		}
 
@@ -92,23 +150,24 @@ void *Pth_mat(void *input){
 //Main
 int main (int argc, char *argv[]){
 	double start, finish, elapsed, startIO, finishIO, elapsedIO, **A, **B;
-	int rows, cols, iterations, numElements, debugLevel, numThreads, dimensions[2], retVal;
+	int rows, cols, iterations, numElements, debugLevel, numThreads, dimensions[2], retVal, stencil_type;
 	GET_TIME(start);
 	// Usage
-	if(argc < 6 || argc > 7){
-		printf("usage: %s <num iter> <infile> <outfile> <debug level> <num threads> <all-stacked-file-name.raw (optional)>\n", argv[0]);
+	if(argc < 7 || argc > 8){
+		printf("usage: %s <num iter> <stencil_type> <infile> <outfile> <debug level> <num threads> <all-stacked-file-name.raw (optional)>\n", argv[0]);
 		return 1;
 	}
 
 	// Get info from input arguments
 	iterations = atoi(argv[1]);
-	char *inFileName = argv[2];
-	char *outFileName = argv[3];
-	debugLevel = atoi(argv[4]);
-	numThreads = atoi(argv[5]);
+	stencil_type = atoi(argv[2]);
+	char *inFileName = argv[3];
+	char *outFileName = argv[4];
+	debugLevel = atoi(argv[5]);
+	numThreads = atoi(argv[6]);
 	char *allOutFileName;
-	if(argc == 7){ 
-		allOutFileName = argv[6];
+	if(argc == 8){ 
+		allOutFileName = argv[7];
 		if(!strcmp(outFileName,allOutFileName)){
 			printf("error: outfile and all-stacked-file are the same\n");
 			return 5;
@@ -165,7 +224,7 @@ int main (int argc, char *argv[]){
 
 	// Ouput initial state of A
 	FILE *allOutput;
-	if(argc == 7){
+	if(argc == 8){
 		allOutput = fopen(allOutFileName,"w");
 
 		if(allOutput == NULL){
@@ -180,7 +239,7 @@ int main (int argc, char *argv[]){
 
 	if(work_barrier == NULL){
 		perror("Error: ");
-		exit(1);
+			exit(1);
 	}
 
 	int status = pthread_barrier_init(work_barrier, NULL, numThreads);
@@ -192,7 +251,7 @@ int main (int argc, char *argv[]){
 
 	if(thread_handles == NULL){
 		perror("Error: ");
-		exit(1);
+			exit(1);
 	}
 
 	double start_calc, end_calc;
@@ -218,6 +277,7 @@ int main (int argc, char *argv[]){
 		data->allOutput = allOutput;
 		data->debug = debugLevel;
 		data->elapsedIO = &elapsedIO;
+		data->stencil_type = stencil_type;
 		pthread_create(&thread_handles[thread], NULL,
 					Pth_mat, (void *)data);
 	}
